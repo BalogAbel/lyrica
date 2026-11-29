@@ -11,6 +11,8 @@ typedef PlanningPageFetcher =
       required int limit,
     });
 
+typedef PlanningOrganizationIdsReader = Future<List<String>> Function();
+
 class SupabasePlanningRepository implements PlanningRemoteRefreshRepository {
   SupabasePlanningRepository(
     SupabaseClient client, {
@@ -34,6 +36,15 @@ class SupabasePlanningRepository implements PlanningRemoteRefreshRepository {
            columns:
                'id, session_id, position, version, transpose, capo, song:songs(id, slug, title)',
          ),
+         fetchOrganizationIds: () async {
+           final response = await client.rpc('current_organization_ids');
+           if (response is! List) {
+             throw StateError(
+               'current_organization_ids returned an unexpected response',
+             );
+           }
+           return List<String>.from(response);
+         },
        );
 
   @visibleForTesting
@@ -41,12 +52,14 @@ class SupabasePlanningRepository implements PlanningRemoteRefreshRepository {
     required this._fetchPlanPage,
     required this._fetchSessionPage,
     required this._fetchSessionItemPage,
+    required this._fetchOrganizationIds,
     this._pageSize = 500,
   });
 
   final PlanningPageFetcher _fetchPlanPage;
   final PlanningPageFetcher _fetchSessionPage;
   final PlanningPageFetcher _fetchSessionItemPage;
+  final PlanningOrganizationIdsReader _fetchOrganizationIds;
   final int _pageSize;
 
   static PlanningPageFetcher _keysetFetcher(
@@ -120,6 +133,13 @@ class SupabasePlanningRepository implements PlanningRemoteRefreshRepository {
       stream: 'session_items',
       shouldContinue: shouldContinue,
     );
+    if (shouldContinue != null && !shouldContinue()) {
+      throw const PagedReadAbortedException(stream: 'membership');
+    }
+    final organizationIds = await _fetchOrganizationIds();
+    if (!organizationIds.contains(organizationId)) {
+      throw const PlanningMembershipChangedException();
+    }
 
     final plans = planRows.map(_mapPlan).toList(growable: false)
       ..sort((left, right) {

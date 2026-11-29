@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lyron_app/src/application/planning/planning_remote_refresh_repository.dart';
 import 'package:lyron_app/src/infrastructure/planning/supabase_planning_repository.dart';
 import 'package:lyron_app/src/shared/keyset_paging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -76,6 +77,8 @@ SupabasePlanningRepository _repository({
   int pageSize = 500,
   List<_Call>? log,
   Future<List<Map<String, dynamic>>?> Function(String stream)? override,
+  List<String> organizationIds = const [_org],
+  void Function()? onOrganizationIdsRead,
 }) {
   Future<List<Map<String, dynamic>>> serve(
     String stream,
@@ -100,6 +103,10 @@ SupabasePlanningRepository _repository({
     fetchSessionItemPage:
         ({required organizationId, required after, required limit}) =>
             serve('session_items', items, organizationId, after, limit),
+    fetchOrganizationIds: () async {
+      onOrganizationIdsRead?.call();
+      return organizationIds;
+    },
   );
 }
 
@@ -487,6 +494,95 @@ void main() {
       });
     });
 
+    test(
+      'M1 a re-check that no longer lists the organization fails the pull',
+      () async {
+        final repository = _repository(
+          plans: [_plan(_id(1))],
+          sessions: [_session(_id(2), _id(1))],
+          items: [_item(_id(3), _id(2))],
+          organizationIds: const ['org-2'],
+        );
+
+        await expectLater(
+          repository.fetchPlanningSyncPayload(organizationId: _org),
+          throwsA(isA<PlanningMembershipChangedException>()),
+        );
+      },
+    );
+
+    test('M2 the re-check runs after the session_items stream', () async {
+      final log = <_Call>[];
+      List<String>? streamsAtRecheck;
+      final repository = _repository(
+        plans: [_plan(_id(1))],
+        sessions: [_session(_id(2), _id(1))],
+        items: [_item(_id(3), _id(2))],
+        log: log,
+        onOrganizationIdsRead: () {
+          streamsAtRecheck = log.map((call) => call.stream).toList();
+        },
+      );
+
+      await repository.fetchPlanningSyncPayload(organizationId: _org);
+
+      expect(streamsAtRecheck, isNotNull);
+      expect(streamsAtRecheck!.last, 'session_items');
+      expect(streamsAtRecheck!.toSet(), {'plans', 'sessions', 'session_items'});
+    });
+
+    test(
+      'M3 an empty pull for an organization the user lost fails (G2)',
+      () async {
+        final repository = _repository(organizationIds: const []);
+
+        await expectLater(
+          repository.fetchPlanningSyncPayload(organizationId: _org),
+          throwsA(isA<PlanningMembershipChangedException>()),
+        );
+      },
+    );
+
+    test('M4 a pull that goes stale after the streams aborts before the '
+        're-check', () async {
+      var counted = 0;
+      var rechecks = 0;
+      final repository = _repository(
+        plans: [_plan(_id(1))],
+        sessions: [_session(_id(2), _id(1))],
+        items: [_item(_id(3), _id(2))],
+        onOrganizationIdsRead: () => rechecks += 1,
+      );
+      await repository.fetchPlanningSyncPayload(
+        organizationId: _org,
+        shouldContinue: () {
+          counted += 1;
+          return true;
+        },
+      );
+      final total = counted;
+      rechecks = 0;
+
+      var calls = 0;
+      await expectLater(
+        repository.fetchPlanningSyncPayload(
+          organizationId: _org,
+          shouldContinue: () {
+            calls += 1;
+            return calls < total;
+          },
+        ),
+        throwsA(
+          isA<PagedReadAbortedException>().having(
+            (e) => e.stream,
+            'stream',
+            'membership',
+          ),
+        ),
+      );
+      expect(rechecks, 0);
+    });
+
     test('the default page size is 500', () async {
       final log = <_Call>[];
       final repository = _repository(log: log);
@@ -522,20 +618,29 @@ void main() {
     test('each stream is an org-scoped id.asc keyset query', () async {
       final requests = <Uri>[];
       final repository = SupabasePlanningRepository(
-        clientFor(requests, (_) => '[]'),
+        clientFor(
+          requests,
+          (url) => url.path == '/rest/v1/rpc/current_organization_ids'
+              ? '["org-1"]'
+              : '[]',
+        ),
         pageSize: 7,
       );
 
       await repository.fetchPlanningSyncPayload(organizationId: _org);
 
-      expect(requests, hasLength(3));
+      expect(requests, hasLength(4));
+      expect(requests.last.path, '/rest/v1/rpc/current_organization_ids');
       final expectations = {
         '/rest/v1/plans': 'content_version',
         '/rest/v1/sessions': 'plan_id',
         '/rest/v1/session_items': 'song:songs(id,slug,title)',
       };
-      expect(requests.map((url) => url.path).toList(), expectations.keys);
-      for (final url in requests) {
+      expect(
+        requests.take(3).map((url) => url.path).toList(),
+        expectations.keys,
+      );
+      for (final url in requests.take(3)) {
         final query = url.queryParameters;
         expect(query['order'], startsWith('id.asc'));
         expect(query['organization_id'], 'eq.$_org');
@@ -556,6 +661,9 @@ void main() {
       final requests = <Uri>[];
       final repository = SupabasePlanningRepository(
         clientFor(requests, (url) {
+          if (url.path == '/rest/v1/rpc/current_organization_ids') {
+            return '["org-1"]';
+          }
           final resumed = url.queryParameters.containsKey('id');
           if (resumed) {
             return '[]';
@@ -581,7 +689,8 @@ void main() {
         organizationId: _org,
       );
 
-      expect(requests, hasLength(6));
+      expect(requests, hasLength(7));
+      expect(requests.last.path, '/rest/v1/rpc/current_organization_ids');
       expect(requests[1].path, '/rest/v1/plans');
       expect(requests[1].queryParameters['id'], 'gt.$planId');
       expect(requests[3].path, '/rest/v1/sessions');
@@ -589,10 +698,48 @@ void main() {
       expect(requests[5].path, '/rest/v1/session_items');
       expect(requests[5].queryParameters['id'], 'gt.$itemId');
       expect(
-        requests.map((url) => url.queryParameters['order']),
+        requests.take(6).map((url) => url.queryParameters['order']),
         everyElement(startsWith('id.asc')),
       );
       expect(payload.items.single.id, itemId);
+    });
+
+    test('production: the re-check is a current_organization_ids RPC after '
+        'the three streams', () async {
+      final requests = <Uri>[];
+      final repository = SupabasePlanningRepository(
+        clientFor(
+          requests,
+          (url) => url.path == '/rest/v1/rpc/current_organization_ids'
+              ? '["org-1","org-2"]'
+              : '[]',
+        ),
+      );
+
+      await repository.fetchPlanningSyncPayload(organizationId: _org);
+
+      expect(requests.map((url) => url.path).toList(), [
+        '/rest/v1/plans',
+        '/rest/v1/sessions',
+        '/rest/v1/session_items',
+        '/rest/v1/rpc/current_organization_ids',
+      ]);
+    });
+
+    test('production: a re-check without the organization throws', () async {
+      final requests = <Uri>[];
+      final repository = SupabasePlanningRepository(
+        clientFor(
+          requests,
+          (url) =>
+              url.path == '/rest/v1/rpc/current_organization_ids' ? '[]' : '[]',
+        ),
+      );
+
+      await expectLater(
+        repository.fetchPlanningSyncPayload(organizationId: _org),
+        throwsA(isA<PlanningMembershipChangedException>()),
+      );
     });
   });
 }
