@@ -572,3 +572,17 @@ named task.
 
 Deviations ruled during execution go here; the code and the spec are
 authoritative where they differ from the plan text.
+
+- **2026-11-29, `main` is red from an upstream Riverpod release, fixed
+  outside this slice.** The `verify` job on `main` (run 46264683523, after
+  #99) fails only on `scripts/dependency-audit.sh`: `flutter_riverpod` 3.5.0
+  was released within `^3.4.2` while the lock held 3.4.3. The user ruled a
+  separate PR, #100 (`chore/refresh-riverpod-lock`), which refreshes the lock
+  to 3.5.0. Rebase this branch on `main` once #100 has merged; until then this
+  branch's `verify` job fails the same gate. Riverpod 3.5.0 deprecates
+  `ProviderContainer.exists`, and `flutter analyze` fails on the resulting
+  infos, so a test written in this slice checks mounting with
+  `container.read(<provider>.exists)`. The listenable getter is `exists`,
+  although the 3.5.0 changelog and deprecation text say `exist`. 3.5.0 also
+  makes `provider.future` complete with `ProviderDisposedException` instead
+  of a `StateError` when the provider is disposed before emitting.
