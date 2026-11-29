@@ -90,6 +90,7 @@ final class VerifiedEmptyMembershipCleanupCoordinator {
               markedAt: markedAt,
               countPendingWork: () => _countPendingWork(userId: userId),
               requestConfirmation: _requestConfirmation,
+              isImportRunning: () => false,
             );
         if (!purged) {
           return false;

@@ -456,6 +456,7 @@ void main() {
             return false;
           }
           return gatedLifecycle.maybePurgeForMembershipRevocation(
+            isImportRunning: () => false,
             userId: userId,
             markedAt: decision.markedAt,
             countPendingWork: () async => 0,
