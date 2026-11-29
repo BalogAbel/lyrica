@@ -21,6 +21,7 @@ import 'package:lyron_app/src/application/planning/planning_sync_state.dart';
 import 'package:lyron_app/src/application/planning/planning_write_service.dart';
 import 'package:lyron_app/src/application/song_catalog_providers.dart';
 import 'package:lyron_app/src/application/song_library/active_catalog_context.dart';
+import 'package:lyron_app/src/application/song_library/import_run_tracker.dart';
 import 'package:lyron_app/src/application/storage/local_data_lifecycle.dart';
 import 'package:lyron_app/src/domain/auth/app_auth_status.dart';
 import 'package:lyron_app/src/domain/planning/planning_repository.dart';
@@ -38,6 +39,7 @@ final class VerifiedEmptyMembershipCleanupCoordinator {
     required this._countPendingWork,
     required this._requestConfirmation,
     required this._invalidateLastKnownIdentityPersistence,
+    required this._importRunTracker,
   });
 
   final LocalDataLifecycle _localDataLifecycle;
@@ -53,6 +55,11 @@ final class VerifiedEmptyMembershipCleanupCoordinator {
   // fresh epoch and does not act on a now-stale generation captured before
   // the identity row was cleared.
   final Future<void> Function() _invalidateLastKnownIdentityPersistence;
+  // MG11: the D5 purge declines only for an import run of the purged user
+  // ([ImportRunTracker.isRunningFor]). Held as an instance, not a `ref`
+  // closure: the predicate runs after awaits and a disposed `Ref` throws
+  // `UnmountedRefException` in Riverpod 3.
+  final ImportRunTracker _importRunTracker;
   final _handlers = <VerifiedEmptyMembershipCleanupHandler>{};
 
   void addHandler(VerifiedEmptyMembershipCleanupHandler handler) {
@@ -90,6 +97,7 @@ final class VerifiedEmptyMembershipCleanupCoordinator {
               markedAt: markedAt,
               countPendingWork: () => _countPendingWork(userId: userId),
               requestConfirmation: _requestConfirmation,
+              isImportRunning: () => _importRunTracker.isRunningFor(userId),
             );
         if (!purged) {
           return false;
@@ -138,6 +146,7 @@ final verifiedEmptyMembershipCleanupCoordinatorProvider =
         invalidateLastKnownIdentityPersistence: () async {
           ref.read(lastKnownIdentityPersistenceEpochProvider).invalidate();
         },
+        importRunTracker: ref.watch(importRunTrackerProvider),
       );
     });
 

@@ -262,7 +262,7 @@ migration `supabase/migrations/202610130001_session_item_key.sql`.
 
 **Status:** Accepted (2026-10-22, S5b design gate). Item 1 (MG4) is
 implemented by S5b PR 1 (#97); item 2 (MG8) and item 3 (F1) are implemented
-by S5b PR 2 (`fix/planning-unresolved-rows`).
+by S5b PR 2 (#99, `46c5bbe`).
 **Spec:** `docs/specs/2026-10-21-planning-mutation-gaps.md` (MG4, MG8, F1).
 
 1. **Rule 1a runs only after a successful reconcile of the same record

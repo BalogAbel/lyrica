@@ -1,4 +1,4 @@
-# Startup Gate and Ownership Review Residuals (C4, F5, N1, N2, O2, O3)
+# Startup Gate and Ownership Review Residuals (C4, F5, N1, N2, O2)
 
 **Slice:** fix/offline-first-startup-gate (found by the adversarial review of
 PR 1 on 2026-10-05). The two cross-user leaks of that review, F6 and F7, were
@@ -16,11 +16,12 @@ explicit sign-out cleared another user's identity row) was closed by SO4 of
 - `docs/architecture/decisions/ADR-029-reauth-prompt-host-and-different-user-resolution.md`
 
 **Status:** C4, F5, N1 and N2 are low-severity gate cases that show only the
-user's own state. O2 and O3 were found by the adversarial review of the
-cross-user ownership PR (2026-10-06); both are pre-existing and neither
-shows one user's data to another or deletes it. None of the entries is a
+user's own state. O2 was found by the adversarial review of the
+cross-user ownership PR (2026-10-06); it is pre-existing and neither
+shows one user's data to another nor deletes it. None of the entries is a
 cross-user leak. O2 was narrowed on 2026-10-22 by S5b PR 1 (#97) to the
-token-binding residual below; O3 is scheduled in S5b PR 3.
+token-binding residual below. O3 (the D5 purge resets ignored ownership) was
+removed by S5b PR 3 (MG10, 2026-11-29).
 
 **Line references** are to the tree at the Task 8c commits of this branch.
 Re-verify them before editing.
@@ -234,46 +235,11 @@ A remote double whose send awaits a gate; switch the session user while it
 waits; release: the call is rejected before it leaves and the row stays
 `pending`.
 
-## O3 - D5 purge completion handlers ignore ownership (ownership review, non-blocking)
-
-### Problem
-
-When a verified-empty (D5) purge completes, the planning holders reset
-without checking whose state they hold. A purge for A that completes after
-B became current clears B's planning state.
-
-### Event sequence
-
-1. A's second verified-empty resolution starts the D5 purge (no pending
-   work, so no dialog).
-2. In that window B becomes current (a direct session switch).
-3. The purge completes: `ActivePlanningContextController.refresh` runs
-   `if (purged) _setState(null)`
-   (`apps/lyron_app/lib/src/application/planning/active_planning_context_controller.dart:136-138`)
-   and `PlanningSyncController.handleVerifiedEmptyMembership`
-   (`planning_sync_controller.dart:412-420`) resets regardless of the user.
-
-### Why it is non-blocking
-
-Only B's own state is affected and nothing is deleted: B's planning context
-returns on B's next signed-in event. The window is the no-dialog purge's
-duration (a pending prompt would have been superseded first). Code read
-only.
-
-### Fix sketch
-
-Guard both resets with `CurrentUserOwnership.allows(userId)`.
-
-### Test sketch
-
-Hold the D5 purge on a gate, switch to B, release; expect B's active
-planning context unchanged.
-
 ## Why these were deferred
 
 C4, F5, N1 and N2 show only the current user's own state, Retry or sign-in
 recovers each of them, and fixing them means changing the gate's resolution
-bookkeeping, which PR 1 had just settled. O2 and O3 neither show nor delete
+bookkeeping, which PR 1 had just settled. O2 neither shows nor deletes
 another user's data (the exit criterion of the ownership review) and lie
 outside the read-context scope of that PR. The O2 residual is bound inside
 the Supabase client's send call, below the controllers' reach.
@@ -283,10 +249,10 @@ the Supabase client's send call, below the controllers' reach.
 No fixed slice. Pick up C4, F5, N1 and N2 when a change touches the gate's
 retry or resolution bookkeeping (`membershipRetryProvider`,
 `ActiveMembershipController`); the O2 residual with the next change to the
-authenticated HTTP client or the Supabase client wiring; O3 with the next
-change to the D5 purge coordinator. Any of them earlier if reported from the
+authenticated HTTP client or the Supabase client wiring.
+Any of them earlier if reported from the
 field.
 
-Roadmap (2026-10-12): scheduled in S5b (O2, O3; O2 narrowed by PR 1, 2026-10-22); C4, F5, N1 and N2 stay trigger-gated (S9).
+Roadmap (2026-10-12): scheduled in S5b (O2, O3; O2 narrowed by PR 1, 2026-10-22; O3 removed by PR 3, 2026-11-29); C4, F5, N1 and N2 stay trigger-gated (S9).
 
-S5b spec (2026-10-21): O2 decided as MG2/MG3 (S5b PR 1, #97; the token-binding residual stays here), O3 as MG10 (S5b PR 3) of `docs/specs/2026-10-21-planning-mutation-gaps.md`.
+S5b spec (2026-10-21): O2 decided as MG2/MG3 (S5b PR 1, #97; the token-binding residual stays here), O3 as MG10 (S5b PR 3, implemented; removed) of `docs/specs/2026-10-21-planning-mutation-gaps.md`.

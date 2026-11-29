@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -195,6 +196,48 @@ void main() {
     );
 
     test(
+      'a D5 purge for the previous user that completes after a switch leaves '
+      'the new user\'s planning context (MG10)',
+      () async {
+        final handlerEntered = Completer<void>();
+        final heldPurge = Completer<bool>();
+        final controller = ActivePlanningContextController(
+          authSessionReader: () => session,
+          organizationReader: () async => null,
+          latestOrganizationReader: ({required userId}) async => null,
+          onVerifiedEmptyMembership: ({required userId}) {
+            handlerEntered.complete();
+            return heldPurge.future;
+          },
+        );
+
+        controller.handleCurrentUser('user-1');
+        final refresh = controller.refresh();
+        await handlerEntered.future;
+
+        session = const AppAuthSession(
+          userId: 'user-2',
+          email: 'other@lyron.local',
+        );
+        controller.handleCurrentUser('user-2');
+        controller.syncToCatalogContext(
+          const ActiveCatalogContext(userId: 'user-2', organizationId: 'org-2'),
+        );
+
+        heldPurge.complete(true);
+        await refresh;
+
+        expect(
+          controller.state,
+          const ActivePlanningReadContext(
+            userId: 'user-2',
+            organizationId: 'org-2',
+          ),
+        );
+      },
+    );
+
+    test(
       // Required test 9 (D5.4/D5.5, ADR-035 Phase 4): reads stay served
       // when nothing was purged -- ADR-020's read access is unchanged until
       // data is genuinely gone.
@@ -269,6 +312,7 @@ void main() {
             return false;
           }
           return gatedLifecycle.maybePurgeForMembershipRevocation(
+            isImportRunning: () => false,
             userId: userId,
             markedAt: decision.markedAt,
             countPendingWork: () async => 0,

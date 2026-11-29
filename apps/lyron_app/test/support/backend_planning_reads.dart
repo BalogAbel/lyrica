@@ -23,8 +23,10 @@ Future<PlanningSyncPayload> readBackendPlanningPayload(
 
 /// One plan with its ordered sessions and items, as the backend holds it.
 ///
-/// Throws [StateError] when [planId] is not readable in [organizationId]
-/// (absent, or hidden by row level security).
+/// Throws [PlanningMembershipChangedException] when the caller is not a member
+/// of [organizationId] (MG12), and [StateError] when [planId] is not readable
+/// in an organization the caller belongs to (absent, or hidden by row level
+/// security).
 Future<PlanDetail> readBackendPlanDetail(
   SupabaseClient client, {
   required String organizationId,

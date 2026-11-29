@@ -211,7 +211,10 @@ void main() {
         committing = c;
         subscription = s;
       });
-      expect(container.read(importRunTrackerProvider).isRunning, isTrue);
+      expect(
+        container.read(importRunTrackerProvider).isRunningFor('user-1'),
+        isTrue,
+      );
       final tracker = container.read(importRunTrackerProvider);
       expect(tracker.isRunningFor('user-1'), isTrue);
       expect(tracker.isRunningFor('user-2'), isFalse);
@@ -221,7 +224,10 @@ void main() {
       await committing;
       await container.pump();
 
-      expect(container.read(importRunTrackerProvider).isRunning, isFalse);
+      expect(
+        container.read(importRunTrackerProvider).isRunningFor('user-1'),
+        isFalse,
+      );
       expect(tracker.isRunningFor('user-1'), isFalse);
       expect(tracker.isRunningFor('user-2'), isFalse);
     });
@@ -233,7 +239,10 @@ void main() {
         committing = c;
         subscription = s;
       });
-      expect(container.read(importRunTrackerProvider).isRunning, isTrue);
+      expect(
+        container.read(importRunTrackerProvider).isRunningFor('user-1'),
+        isTrue,
+      );
 
       commit.completeError(StateError('boom'));
       await committing;
@@ -242,7 +251,10 @@ void main() {
         container.read(chordProImportControllerProvider),
         isA<ImportFailed>(),
       );
-      expect(container.read(importRunTrackerProvider).isRunning, isFalse);
+      expect(
+        container.read(importRunTrackerProvider).isRunningFor('user-1'),
+        isFalse,
+      );
       subscription.close();
     });
 
@@ -304,7 +316,10 @@ void main() {
           container.read(chordProImportControllerProvider),
           isA<ImportIdle>(),
         );
-        expect(container.read(importRunTrackerProvider).isRunning, isFalse);
+        expect(
+          container.read(importRunTrackerProvider).isRunningFor('user-1'),
+          isFalse,
+        );
         subscription.close();
       });
 
@@ -340,7 +355,10 @@ void main() {
             AppStrings.songImportInterruptedMessage,
           ),
         );
-        expect(container.read(importRunTrackerProvider).isRunning, isFalse);
+        expect(
+          container.read(importRunTrackerProvider).isRunningFor('user-1'),
+          isFalse,
+        );
         subscription.close();
         await container.pump();
         expect(
@@ -399,7 +417,7 @@ void main() {
       for (final end in endStates.entries) {
         test('${running.key} -> ${end.key} releases the provider', () async {
           controller.setImportState(running.value);
-          expect(tracker.isRunning, isTrue);
+          expect(tracker.isRunningFor('user-1'), isTrue);
           subscription.close();
           await container.pump();
           expect(container.read(probeProvider.exists), isTrue);
@@ -407,7 +425,7 @@ void main() {
           controller.setImportState(end.value);
           await container.pump();
           expect(container.read(probeProvider.exists), isFalse);
-          expect(tracker.isRunning, isFalse);
+          expect(tracker.isRunningFor('user-1'), isFalse);
         });
       }
     }
@@ -466,24 +484,24 @@ void main() {
       await container.pump();
 
       expect(container.read(probeProvider.exists), isFalse);
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-1'), isFalse);
     });
 
     test('a disposed controller is not running and never reports running '
         'again', () async {
       controller.setImportState(const ImportCommitting());
-      expect(tracker.isRunning, isTrue);
+      expect(tracker.isRunningFor('user-1'), isTrue);
 
       subscription.close();
       container.invalidate(probeProvider);
       await container.pump();
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-1'), isFalse);
 
       expect(
         () => controller.setImportState(const ImportAnalysing()),
         throwsStateError,
       );
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-1'), isFalse);
     });
 
     test('is keyed per instance: one controller going idle does not hide '
@@ -496,10 +514,10 @@ void main() {
       a.setImportState(const ImportCommitting());
       b.setImportState(const ImportAnalysing());
       b.setImportState(const ImportIdle());
-      expect(tracker.isRunning, isTrue);
+      expect(tracker.isRunningFor('user-1'), isTrue);
 
       a.setImportState(const ImportDone(result: emptyResult, skippedCount: 0));
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-1'), isFalse);
     });
   });
 
@@ -617,7 +635,7 @@ void main() {
             AppStrings.songImportContextChangedMessage,
           ),
         );
-        expect(tracker.isRunning, isFalse);
+        expect(tracker.isRunningFor('user-a'), isFalse);
       });
     }
 
@@ -644,7 +662,7 @@ void main() {
         ),
       );
       expect(service.committedWith, isEmpty);
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-a'), isFalse);
     });
 
     test('IR2: a run without duplicates whose context changed while the '
@@ -669,7 +687,7 @@ void main() {
           AppStrings.songImportContextChangedMessage,
         ),
       );
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-a'), isFalse);
     });
 
     test('IR2: a refused commit leaves the controller usable', () async {
@@ -682,7 +700,7 @@ void main() {
       await controller.startImport();
 
       expect(controller.currentState, isA<ImportAwaitingDuplicateResolution>());
-      expect(tracker.isRunning, isFalse);
+      expect(tracker.isRunningFor('user-a'), isFalse);
     });
   });
 }

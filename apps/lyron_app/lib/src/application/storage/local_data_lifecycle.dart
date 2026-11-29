@@ -104,6 +104,11 @@ enum MembershipRevocationPurgeDeclineReason {
   /// On re-entry, the pending-work count is unknown or grew past the count
   /// named to the user in the confirmation dialog (D5.5 rule 3).
   pendingWorkIncreased,
+
+  /// An import run for this user may be writing work no count has seen
+  /// (MG11, RW3 applied to D5.4). The marker is left set, so a later counted
+  /// confirmation can still purge.
+  importRunning,
 }
 
 /// The durable audit trail for [LocalDataLifecycle]'s purges.
@@ -503,7 +508,9 @@ class LocalDataLifecycle {
   /// declines to run) the actual purge.
   ///
   /// Shape, per D5.5 rule 2 ("no user interaction inside the chain"):
-  /// 1. Inside the chain: read the current pending-work count.
+  /// 1. If [isImportRunning] is true, decline (MG11 check 1): nothing is
+  ///    counted, no dialog opens, the marker stays set. Otherwise, inside the
+  ///    chain: read the current pending-work count.
   /// 2. Outside the chain (no chain slot held): if the count is nonzero or
   ///    unknown (`null`), await [requestConfirmation]. Zero skips this step
   ///    entirely -- no dialog.
@@ -517,6 +524,10 @@ class LocalDataLifecycle {
   ///    compared numerically here -- it was already the maximally-cautious
   ///    case at step 2, so nothing stricter to re-check). Any mismatch
   ///    aborts: nothing is deleted, the marker is left exactly as found.
+  ///    Last, [isImportRunning] is read again (MG11 check 2), synchronously
+  ///    right before the deletion with no `await` in between: an import may
+  ///    have started while the dialog was open or the recount ran, and the
+  ///    unknown-count path has no recount at all.
   /// 4. On a genuine go-ahead: purge the song catalog, planning data, and
   ///    identity row for [userId], each through the existing primitives
   ///    with `PurgeReason.membershipRevokedConfirmed`, each with its own
@@ -544,7 +555,17 @@ class LocalDataLifecycle {
     required Future<int?> Function() countPendingWork,
     required Future<ReauthPromptResult> Function({required int? pendingCount})
     requestConfirmation,
+    required bool Function() isImportRunning,
   }) async {
+    if (isImportRunning()) {
+      unawaited(
+        _recordMembershipRevocationPurgeDeclinedBestEffort(
+          userId,
+          MembershipRevocationPurgeDeclineReason.importRunning,
+        ),
+      );
+      return false;
+    }
     final initialCount = await _runOnChain(() => countPendingWork());
 
     if (initialCount == null || initialCount != 0) {
@@ -611,6 +632,18 @@ class LocalDataLifecycle {
           );
           return false;
         }
+      }
+      // MG11 check 2: synchronous, no `await` between here and
+      // purgeSongCatalog below. It sits after the recount block, not inside
+      // it, so the unknown-count path (no recount) is covered too.
+      if (isImportRunning()) {
+        unawaited(
+          _recordMembershipRevocationPurgeDeclinedBestEffort(
+            userId,
+            MembershipRevocationPurgeDeclineReason.importRunning,
+          ),
+        );
+        return false;
       }
 
       try {

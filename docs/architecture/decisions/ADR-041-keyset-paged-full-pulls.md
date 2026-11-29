@@ -62,3 +62,17 @@ catalog also fetched every song source with its own request, all at once.
   chore if it is ever needed.
 - The Supabase repositories now expose only their refresh reads; the dead
   per-row remote read methods were removed.
+
+## Amendment: membership re-check after the planning streams (2026-11-29, S5b PR 3)
+
+**Status:** Implemented by S5b PR 3 (#102). **Spec:**
+`docs/specs/2026-10-21-planning-mutation-gaps.md` (MG12).
+
+The planning pull ends with a `current_organization_ids()` re-check, after the
+`session_items` stream. If the requested organization is missing, the refresh
+fails with `PlanningMembershipChangedException`, which is not reported to
+observability (an expected outcome, like an abort) and keeps the stored
+projection (decision 3). An empty pull is included: a payload with no plans
+for a lost organization is not stored either. This closes R2 of the paged-pull
+residuals (childless plans after a mid-pull revocation). Residual: a
+revocation and a restore both inside one pull still pass.

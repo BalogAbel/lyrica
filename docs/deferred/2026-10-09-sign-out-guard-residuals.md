@@ -5,7 +5,7 @@
 per-task reviews and the adversarial whole-diff review (2026-10-09).
 **Related:** ADR-020 (amendment 2026-10-09), ADR-029, ADR-035, ADR-037
 (current-user ownership), `docs/deferred/2026-10-05-gate-cross-user-leaks.md`
-(O2, O3).
+(O2; O3 was removed by S5b PR 3).
 
 **Closed since this entry was written:** R16 and R17
 (`docs/specs/2026-10-11-import-run-ownership.md`, `fix/import-run-ownership`);

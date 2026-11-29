@@ -15,6 +15,7 @@ import 'package:lyron_app/src/application/auth/membership_gate_decision.dart';
 import 'package:lyron_app/src/application/providers.dart';
 import 'package:lyron_app/src/application/song_library/app_foreground_state.dart';
 import 'package:lyron_app/src/application/song_library/catalog_session_status.dart';
+import 'package:lyron_app/src/application/song_library/import_run_tracker.dart';
 import 'package:lyron_app/src/application/storage/local_data_lifecycle.dart';
 import 'package:lyron_app/src/domain/auth/app_auth_session.dart';
 import 'package:lyron_app/src/domain/auth/sign_in_method.dart';
@@ -87,6 +88,7 @@ void main() {
         'zero pending work must skip the confirmation dialog',
       ),
       invalidateLastKnownIdentityPersistence: () async {},
+      importRunTracker: ImportRunTracker(),
     );
 
     final container = ProviderContainer(
@@ -199,6 +201,7 @@ void main() {
         'zero pending work must skip the confirmation dialog',
       ),
       invalidateLastKnownIdentityPersistence: () async {},
+      importRunTracker: ImportRunTracker(),
     );
     final container = ProviderContainer(
       overrides: [

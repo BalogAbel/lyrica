@@ -713,6 +713,7 @@ void main() {
       final markedAt = await authorizeTwoConfirmations('u1');
 
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 2,
@@ -743,6 +744,7 @@ void main() {
 
       var calls = 0;
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async {
@@ -776,6 +778,7 @@ void main() {
         final markedAt = await authorizeTwoConfirmations('u1');
 
         final purged = await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => 3,
@@ -804,6 +807,7 @@ void main() {
       final markedAt = await authorizeTwoConfirmations('u1');
 
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => null,
@@ -832,6 +836,7 @@ void main() {
       final markedAt = await authorizeTwoConfirmations('u1');
 
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 4,
@@ -859,6 +864,7 @@ void main() {
       final markedAt = await authorizeTwoConfirmations('u1');
 
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 1,
@@ -893,6 +899,7 @@ void main() {
       );
 
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 0,
@@ -949,6 +956,7 @@ void main() {
       final markedAt = await authorizeTwoConfirmations('u1');
 
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 0,
@@ -996,6 +1004,7 @@ void main() {
 
       var dialogShown = false;
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 0,
@@ -1040,6 +1049,7 @@ void main() {
 
       int? namedCount;
       final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        isImportRunning: () => false,
         userId: 'u1',
         markedAt: markedAt,
         countPendingWork: () async => 7,
@@ -1069,6 +1079,7 @@ void main() {
 
         int? namedCount = -1;
         final purged = await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => null,
@@ -1103,6 +1114,7 @@ void main() {
       bool purged;
       try {
         purged = await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => 0,
@@ -1121,6 +1133,152 @@ void main() {
       expect(identityStore.membershipRevokedAt, isNotNull);
       expect(reportedErrors, hasLength(1));
       expect(reportedErrors.single.exception, isA<StateError>());
+    });
+
+    // MG11 (S5b PR 3): a purge must not delete while an import for the user
+    // runs (RW3 applied to D5.4). Check 1 is the method's first statement,
+    // check 2 is the last statement before the deletion.
+    Future<DateTime> authorizeUserOne() async {
+      identityStore.seed(
+        const LastKnownIdentity(
+          userId: 'u1',
+          email: 'e@x',
+          organizationId: null,
+        ),
+      );
+      return authorizeTwoConfirmations('u1');
+    }
+
+    test('an import running at check 1 declines before any count or prompt '
+        '(MG11)', () async {
+      final markedAt = await authorizeUserOne();
+
+      var countCalls = 0;
+      final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        userId: 'u1',
+        markedAt: markedAt,
+        isImportRunning: () => true,
+        countPendingWork: () async {
+          countCalls += 1;
+          return 1;
+        },
+        requestConfirmation: ({required pendingCount}) async =>
+            throw StateError('the prompt must not open while an import runs'),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(purged, isFalse);
+      expect(countCalls, 0);
+      expect(songCatalogStore.deleteCalls, isEmpty);
+      expect(planningLocalStore.deleteCalls, isEmpty);
+      expect(
+        await identityStore.hasCurrentMembershipRevocationMarker(
+          userId: 'u1',
+          markedAt: markedAt,
+        ),
+        isTrue,
+      );
+      expect(
+        eventsRecorder.purgeDeclinedCalls.single.reason,
+        MembershipRevocationPurgeDeclineReason.importRunning,
+      );
+    });
+
+    test('an import starting during the recount declines right before the '
+        'deletion (MG11 check 2)', () async {
+      final markedAt = await authorizeUserOne();
+
+      var importRunning = false;
+      var countCalls = 0;
+      final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        userId: 'u1',
+        markedAt: markedAt,
+        isImportRunning: () => importRunning,
+        countPendingWork: () async {
+          countCalls += 1;
+          if (countCalls == 2) importRunning = true;
+          return 1;
+        },
+        requestConfirmation: ({required pendingCount}) async =>
+            ReauthPromptResult.confirmed,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(countCalls, 2);
+      expect(purged, isFalse);
+      expect(songCatalogStore.deleteCalls, isEmpty);
+      expect(planningLocalStore.deleteCalls, isEmpty);
+      expect(
+        await identityStore.hasCurrentMembershipRevocationMarker(
+          userId: 'u1',
+          markedAt: markedAt,
+        ),
+        isTrue,
+      );
+      expect(
+        eventsRecorder.purgeDeclinedCalls.single.reason,
+        MembershipRevocationPurgeDeclineReason.importRunning,
+      );
+    });
+
+    test('an import starting while an unknown count is confirmed declines at '
+        'check 2 (MG11)', () async {
+      final markedAt = await authorizeUserOne();
+
+      var importRunning = false;
+      final purged = await lifecycle.maybePurgeForMembershipRevocation(
+        userId: 'u1',
+        markedAt: markedAt,
+        isImportRunning: () => importRunning,
+        countPendingWork: () async => null,
+        requestConfirmation: ({required pendingCount}) async {
+          importRunning = true;
+          return ReauthPromptResult.confirmed;
+        },
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(purged, isFalse);
+      expect(songCatalogStore.deleteCalls, isEmpty);
+      expect(planningLocalStore.deleteCalls, isEmpty);
+      expect(
+        await identityStore.hasCurrentMembershipRevocationMarker(
+          userId: 'u1',
+          markedAt: markedAt,
+        ),
+        isTrue,
+      );
+      expect(
+        eventsRecorder.purgeDeclinedCalls.single.reason,
+        MembershipRevocationPurgeDeclineReason.importRunning,
+      );
+    });
+
+    test('a purge declined for a running import is retried by a later '
+        'counted confirmation (MG11)', () async {
+      final markedAt = await authorizeUserOne();
+
+      final first = await lifecycle.maybePurgeForMembershipRevocation(
+        userId: 'u1',
+        markedAt: markedAt,
+        isImportRunning: () => true,
+        countPendingWork: () async => 0,
+        requestConfirmation: ({required pendingCount}) async =>
+            ReauthPromptResult.confirmed,
+      );
+      expect(first, isFalse);
+
+      final second = await lifecycle.maybePurgeForMembershipRevocation(
+        userId: 'u1',
+        markedAt: markedAt,
+        isImportRunning: () => false,
+        countPendingWork: () async => 0,
+        requestConfirmation: ({required pendingCount}) async =>
+            ReauthPromptResult.confirmed,
+      );
+
+      expect(second, isTrue);
+      expect(songCatalogStore.deleteCalls, ['u1']);
     });
 
     // YELLOW 3 (final whole-branch review, D5.4): "Cancelled or dismissed
@@ -1163,6 +1321,7 @@ void main() {
         // cancelled
         var markedAt = await authorizeFreshCycle();
         await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => 1,
@@ -1173,6 +1332,7 @@ void main() {
         // superseded
         markedAt = await authorizeFreshCycle();
         await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => 1,
@@ -1183,6 +1343,7 @@ void main() {
         // promptUnavailable (StateError from requestConfirmation)
         markedAt = await authorizeFreshCycle();
         await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => 1,
@@ -1196,6 +1357,7 @@ void main() {
         // the concurrent-clear this scenario simulates).
         markedAt = await authorizeFreshCycle();
         await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async => 1,
@@ -1209,6 +1371,7 @@ void main() {
         markedAt = await authorizeFreshCycle();
         var calls = 0;
         await lifecycle.maybePurgeForMembershipRevocation(
+          isImportRunning: () => false,
           userId: 'u1',
           markedAt: markedAt,
           countPendingWork: () async {

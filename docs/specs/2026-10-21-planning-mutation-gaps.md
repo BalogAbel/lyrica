@@ -2,9 +2,11 @@
 
 > Status: Accepted (2026-10-22, design gate approved). PR 1 (MG1–MG5 and
 > their MG13 rows) merged as #97 (`9c16d79`, 2026-10-27). PR 2 (MG6–MG9 and
-> the F1 fix) is implemented on `fix/planning-unresolved-rows`, PR #99 open
-> (plan: `docs/plans/2026-10-27-planning-unresolved-rows.md`); PR 3 is not
-> started. PR 1
+> the F1 fix) merged as #99 (`46c5bbe`, 2026-11-29; plan:
+> `docs/plans/2026-10-27-planning-unresolved-rows.md`). PR 3 (MG10–MG12) is
+> implemented on `fix/purge-and-pull-guards` (#102, merge pending; plan:
+> `docs/plans/2026-11-29-purge-and-pull-guards.md`); S5b is complete once it
+> merges. PR 1
 > plan: `docs/plans/2026-10-22-planning-run-boundaries.md`. Amends ADR-030 (in-flight create
 > cancellation follow-up), ADR-035 (organization switch, import runs, D5
 > purge ownership) and ADR-038 (rule 1a placement, retry rule), and
@@ -482,8 +484,9 @@ when the projection does not already hold the write.** (Design gate approved
 - `PlanningSyncController.handleVerifiedEmptyMembership(userId)` returns
   without resetting unless `_ownership.allows(userId)`.
 - The song catalog controller's equivalent reset is guarded by its refresh
-  generation; PR 3 adds the same held-purge test for it and fixes it only if
-  the test fails.
+  generation; PR 3 added the same held-purge test for it. It was green on the
+  old code (the generation guard holds), so the song controller is
+  unchanged.
 
 **MG11. The membership-revocation purge refuses while an import writes the
 user's work.** (Membership-purge import gap; ADR-035 amendment.)
@@ -511,6 +514,9 @@ user's work.** (Membership-purge import gap; ADR-035 amendment.)
   reported to observability (it is an expected outcome, like an abort).
 - Not the `content_version > 1` with no sessions rejection (roadmap
   2026-10-12): a plan whose sessions were all deleted has that shape.
+- An empty pull for a lost organization fails too: the re-check runs on
+  every pull, so a payload with no plans is not stored when the organization
+  is missing from `current_organization_ids()` (G2).
 - **Residual:** a revocation and a restore both inside the pull window still
   pass. Accepted: it needs two membership changes inside one pull.
 
@@ -661,8 +667,9 @@ every task.
   nothing deleted, `importRunning` recorded; a payload whose membership
   re-check no longer lists the organization fails the refresh and keeps the
   projection.
-- Docs: ADR-035 amendment (MG10, MG11), the deferred entries for O3, the
-  import gap and R2.
+- Docs: ADR-035 amendment (MG10, MG11), ADR-041 amendment (MG12), the
+  deferred entries for O3, the import gap and R2. Implemented 2026-11-29 (PR
+  pending).
 
 ## Deferred Entries
 

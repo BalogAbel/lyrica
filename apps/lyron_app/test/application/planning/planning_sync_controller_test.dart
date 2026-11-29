@@ -577,6 +577,47 @@ void main() {
       },
     );
 
+    test('a D5 purge reset for the previous user leaves the new user\'s sync '
+        'state and refresh alone (MG10)', () async {
+      final controller = PlanningSyncController(
+        localStore: () => store,
+        localDataLifecycle: lifecycle,
+        remoteRepository: () => remoteRepository,
+        authSessionReader: () => session,
+      );
+
+      controller.handleCurrentUser('user-1');
+      controller.handleCurrentUser('user-2');
+      session = const AppAuthSession(
+        userId: 'user-2',
+        email: 'other@lyron.local',
+      );
+      final held = Completer<PlanningSyncPayload>();
+      remoteRepository.nextPayload = held.future;
+
+      final change = controller.handleActiveContextChanged(
+        const ActivePlanningReadContext(
+          userId: 'user-2',
+          organizationId: 'org-1',
+        ),
+      );
+      while (remoteRepository.fetchCallCount < 1) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await controller.handleVerifiedEmptyMembership(userId: 'user-1');
+
+      expect(controller.state.userId, 'user-2');
+      expect(controller.state.organizationId, 'org-1');
+      expect(controller.state.refreshStatus, PlanningRefreshStatus.refreshing);
+
+      held.complete(_payloadFor('org-1'));
+      await change;
+
+      expect(controller.state.refreshStatus, PlanningRefreshStatus.idle);
+      expect(controller.state.lastRefreshedAt, isNotNull);
+    });
+
     test(
       // I2 (b) fix (Opus adversarial review, docs/specs/2026-09-28-offline
       // -catalog-local-first-visibility.md): handleSessionExpired() used to
@@ -1329,6 +1370,27 @@ void main() {
         'reason': 'keyNotIncreasing',
         'pageIndex': 2,
       });
+    });
+
+    test('a membership change during the pull fails the refresh, keeps the '
+        'projection and is not reported (MG12)', () async {
+      final controller = buildController();
+      await controller.handleActiveContextChanged(context);
+      expect(store.replaceActiveProjectionCallCount, 1);
+
+      remote.error = const PlanningMembershipChangedException();
+      await controller.refreshPlanning();
+
+      expect(controller.state.refreshStatus, PlanningRefreshStatus.failed);
+      expect(recorder.captured, isEmpty);
+      expect(
+        await store.readPlanSummaries(
+          userId: 'user-1',
+          organizationId: 'org-1',
+        ),
+        hasLength(1),
+      );
+      expect(store.replaceActiveProjectionCallCount, 1);
     });
 
     test('an aborted read is not reported', () async {

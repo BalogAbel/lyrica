@@ -16,8 +16,6 @@ class ImportRunTracker {
   /// `null` when that is not known.
   final _running = <Object, String?>{};
 
-  bool get isRunning => _running.isNotEmpty;
-
   /// Whether a run may be writing [userId]'s work. A run whose user is not
   /// known counts for every user (conservative).
   bool isRunningFor(String userId) =>

@@ -456,6 +456,7 @@ void main() {
             return false;
           }
           return gatedLifecycle.maybePurgeForMembershipRevocation(
+            isImportRunning: () => false,
             userId: userId,
             markedAt: decision.markedAt,
             countPendingWork: () async => 0,
@@ -1388,6 +1389,62 @@ void main() {
         async.flushMicrotasks();
       });
     });
+
+    test(
+      'a D5 purge for the previous user that completes after a switch leaves '
+      'the new user\'s catalog context (MG10)',
+      () async {
+        await store.replaceActiveSnapshot(
+          userId: 'user-2',
+          organizationId: 'org-2',
+          summaries: const [SongSummary(id: 'song-2', title: 'Other Song')],
+          sources: const [
+            SongSource(id: 'song-2', source: '{title: Other Song}'),
+          ],
+          refreshedAt: DateTime.utc(2026, 3, 25, 10),
+        );
+        AppAuthSession? currentSession = const AppAuthSession(
+          userId: 'user-1',
+          email: 'demo@lyron.local',
+        );
+        final handlerEntered = Completer<void>();
+        final heldPurge = Completer<bool>();
+        final controller = SongCatalogController(
+          onImplausibleEmptySnapshot:
+              ({required userId, required organizationId}) async {},
+          store: store,
+          localDataLifecycle: lifecycle,
+          remoteRepository: remoteRepository,
+          authSessionReader: () => currentSession,
+          organizationReader: () async => null,
+          sessionVerifier: () async => CatalogSessionStatus.verified,
+          lastKnownIdentityReader: () =>
+              (userId: 'user-2', organizationId: 'org-2'),
+          onVerifiedEmptyMembership: ({required userId}) {
+            handlerEntered.complete();
+            return heldPurge.future;
+          },
+        );
+
+        controller.handleCurrentUser('user-1');
+        final refresh = controller.refreshCatalog();
+        await handlerEntered.future;
+
+        currentSession = null;
+        controller.handleCurrentUser('user-2');
+        await controller.handleOfflineAuthenticated();
+        const expected = ActiveCatalogContext(
+          userId: 'user-2',
+          organizationId: 'org-2',
+        );
+        expect(controller.state.context, expected);
+
+        heldPurge.complete(true);
+        await refresh;
+
+        expect(controller.state.context, expected);
+      },
+    );
 
     test('handleOfflineAuthenticated establishes context and cached summaries '
         'from a local snapshot when the session is expired, without touching '

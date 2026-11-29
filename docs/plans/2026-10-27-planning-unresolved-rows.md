@@ -1,11 +1,11 @@
 # Planning Mutation Gaps, PR 2 (Rows That Never Resolve, F1) Implementation Plan
 
 > Status: Implemented (2026-10-27) on `fix/planning-unresolved-rows`;
-> deviations under Execution Notes. Covers PR 2 of
-> `docs/specs/2026-10-21-planning-mutation-gaps.md` only: MG6–MG9, their MG13
-> rows, and decision F1 (design gate approved 2026-10-27). PR 3
-> (`fix/purge-and-pull-guards`, MG10–MG12) gets its own plan after this PR
-> merges.
+> merged as #99 (`46c5bbe`, 2026-11-29); deviations under Execution Notes.
+> Covers PR 2 of `docs/specs/2026-10-21-planning-mutation-gaps.md` only:
+> MG6–MG9, their MG13 rows, and decision F1 (design gate approved
+> 2026-10-27). PR 3 (`fix/purge-and-pull-guards`, MG10–MG12) has its own
+> plan: `docs/plans/2026-11-29-purge-and-pull-guards.md`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
