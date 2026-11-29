@@ -133,7 +133,9 @@ class ActivePlanningContextController extends ChangeNotifier {
       final purged = handler == null
           ? false
           : await handler(userId: session.userId);
-      if (purged) {
+      // MG10 (O3): a purge for another user completed; this holder's state
+      // belongs to the current user, so only reset it for the current user.
+      if (purged && _ownership.allows(session.userId)) {
         _setState(null);
       }
       return;

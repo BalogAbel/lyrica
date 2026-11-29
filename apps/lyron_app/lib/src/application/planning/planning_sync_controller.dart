@@ -458,6 +458,9 @@ class PlanningSyncController extends ChangeNotifier {
   // used to happen here directly, on a single unconfirmed resolution --
   // exactly the F4 bug D5 exists to close).
   Future<void> handleVerifiedEmptyMembership({required String userId}) async {
+    // MG10 (O3): a purge for another user completed; this holder's state and
+    // refresh belong to the current user, so neither is reset or invalidated.
+    if (!_ownership.allows(userId)) return;
     _advanceBoundaryGeneration();
     _invalidateRefreshGeneration();
     _setState(
