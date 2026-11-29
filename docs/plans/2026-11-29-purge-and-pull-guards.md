@@ -586,3 +586,23 @@ authoritative where they differ from the plan text.
   although the 3.5.0 changelog and deprecation text say `exist`. 3.5.0 also
   makes `provider.future` complete with `ProviderDisposedException` instead
   of a `StateError` when the provider is disposed before emitting.
+
+### Standing rulings for execution (2026-11-29, user)
+
+Carried into every implementer and reviewer dispatch; every classification
+made under them is listed in the final "Rulings" list of this section.
+
+- **P1 (mechanical doubles).** A test double that uses `noSuchMethod` and is
+  reached by a changed path, or a double the plan's list misses (a compile
+  error in the full suite), gets the minimal Global Constraints (a)
+  migration; nothing else changes in that file; the report lists it.
+- **P2 (plan-text drift).** A test path, helper name or seed value that
+  differs in the code is adapted minimally, its intent kept, and recorded
+  here as a deviation. Not a STOP. A behavior difference stays a STOP per the
+  plan's list.
+- **P3 (equivalent mutant).** A guard proof whose scratch edit cannot change
+  behavior because a second layer still guards (PR 2 E5) is STOP 2: it is
+  reported with the second layer's file:line and a recommended proof form.
+- **P4 (findings vs STOPs).** A review finding that matches none of the
+  plan's 7 STOP conditions enters the normal fix loop (red test first); one
+  that matches is a STOP. When unsure, it is treated as a STOP.
