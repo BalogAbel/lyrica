@@ -755,7 +755,7 @@ void main() {
 
     Future<void> expectWipeRunsAfterImportEnded(_Fixture fixture) async {
       expect(
-        fixture.container.read(importRunTrackerProvider).isRunning,
+        fixture.container.read(importRunTrackerProvider).isRunningFor('user-a'),
         isFalse,
       );
       await fixture.signInAs(_sessionB);
@@ -821,7 +821,7 @@ void main() {
       await _settle();
       expect(fixture.importState, isA<ImportCommitting>());
       expect(
-        fixture.container.read(importRunTrackerProvider).isRunning,
+        fixture.container.read(importRunTrackerProvider).isRunningFor('user-a'),
         isTrue,
       );
 

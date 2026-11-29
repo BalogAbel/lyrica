@@ -39,6 +39,7 @@ import 'package:lyron_app/src/application/song_library/active_catalog_context.da
 import 'package:lyron_app/src/application/song_library/app_foreground_state.dart';
 import 'package:lyron_app/src/application/song_library/catalog_connection_status.dart';
 import 'package:lyron_app/src/application/song_library/catalog_session_status.dart';
+import 'package:lyron_app/src/application/song_library/import_run_tracker.dart';
 import 'package:lyron_app/src/application/storage/local_data_lifecycle.dart';
 import 'package:lyron_app/src/domain/auth/app_auth_session.dart';
 import 'package:lyron_app/src/domain/auth/app_auth_status.dart';
@@ -449,6 +450,7 @@ void main() {
         'zero pending work must skip the confirmation dialog entirely',
       ),
       invalidateLastKnownIdentityPersistence: () async {},
+      importRunTracker: ImportRunTracker(),
     );
 
     final client = SupabaseClient('http://127.0.0.1:54321', 'anon-key');

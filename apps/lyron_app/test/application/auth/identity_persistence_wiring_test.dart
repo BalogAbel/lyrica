@@ -1248,7 +1248,10 @@ void main() {
       );
       final prompt = container.read(reauthPromptControllerProvider);
       expect((prompt.pending! as ReauthDifferentUserPrompt).pendingCount, 3);
-      expect(container.read(importRunTrackerProvider).isRunning, isFalse);
+      expect(
+        container.read(importRunTrackerProvider).isRunningFor('user-1'),
+        isFalse,
+      );
 
       prompt.answer(true);
       await pump();

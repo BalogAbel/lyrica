@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lyron_app/src/application/auth/last_known_identity.dart';
 import 'package:lyron_app/src/application/auth/reauth_prompt_controller.dart';
 import 'package:lyron_app/src/application/planning_providers.dart';
+import 'package:lyron_app/src/application/song_library/import_run_tracker.dart';
 import 'package:lyron_app/src/application/storage/local_data_lifecycle.dart';
 import 'package:lyron_app/src/offline/auth/drift_last_known_identity_store.dart';
 import 'package:lyron_app/src/offline/auth/last_known_identity_database.dart';
@@ -38,6 +39,7 @@ void main() {
         requestConfirmation: ({required pendingCount}) async =>
             ReauthPromptResult.confirmed,
         invalidateLastKnownIdentityPersistence: () async {},
+        importRunTracker: ImportRunTracker(),
       );
     });
 
@@ -144,6 +146,39 @@ void main() {
         );
       },
     );
+
+    test('the coordinator declines the purge only for an import of the purged '
+        'user (MG11)', () async {
+      final tracker = ImportRunTracker();
+      final guarded = VerifiedEmptyMembershipCleanupCoordinator(
+        localDataLifecycle: lifecycle,
+        countPendingWork: ({required userId}) async => 0,
+        requestConfirmation: ({required pendingCount}) async =>
+            ReauthPromptResult.confirmed,
+        invalidateLastKnownIdentityPersistence: () async {},
+        importRunTracker: tracker,
+      );
+      final identityStore = DriftLastKnownIdentityStore(identityDatabase);
+      final owner = Object();
+      tracker.report(owner, userId: 'user-1', running: true);
+
+      await guarded.handleVerifiedEmptyMembership(userId: 'user-1');
+      final declined = await guarded.handleVerifiedEmptyMembership(
+        userId: 'user-1',
+      );
+
+      expect(declined, isFalse);
+      expect((await identityStore.read())?.userId, 'user-1');
+
+      tracker.report(owner, userId: null, running: false);
+      tracker.report(owner, userId: 'user-2', running: true);
+
+      final purged = await guarded.handleVerifiedEmptyMembership(
+        userId: 'user-1',
+      );
+
+      expect(purged, isTrue);
+    });
   });
 }
 

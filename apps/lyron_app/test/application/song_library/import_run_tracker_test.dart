@@ -9,7 +9,6 @@ void main() {
 
       tracker.report(owner, userId: 'user-1', running: true);
 
-      expect(tracker.isRunning, isTrue);
       expect(tracker.isRunningFor('user-1'), isTrue);
       expect(tracker.isRunningFor('user-2'), isFalse);
     });
@@ -30,7 +29,6 @@ void main() {
 
       tracker.report(owner, userId: null, running: false);
 
-      expect(tracker.isRunning, isFalse);
       expect(tracker.isRunningFor('user-1'), isFalse);
     });
 
