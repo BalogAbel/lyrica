@@ -1,7 +1,7 @@
 # Planning Mutation Gaps, PR 3 (Purge and Pull Guards) Implementation Plan
 
-> Status: Planned (2026-11-29, design gate approved the same day); not
-> implemented. Covers PR 3 of `docs/specs/2026-10-21-planning-mutation-gaps.md`
+> Status: Implemented (2026-11-29, design gate approved the same day), all
+> 5 tasks; whole-diff review and PR pending. Covers PR 3 of `docs/specs/2026-10-21-planning-mutation-gaps.md`
 > only: MG10–MG12 and their MG13 row. PR 1 (#97) and PR 2 (#99) are merged.
 > Branch: `fix/purge-and-pull-guards`.
 
@@ -606,3 +606,68 @@ made under them is listed in the final "Rulings" list of this section.
 - **P4 (findings vs STOPs).** A review finding that matches none of the
   plan's 7 STOP conditions enters the normal fix loop (red test first); one
   that matches is a STOP. When unsure, it is treated as a STOP.
+
+### Execution record (2026-11-29)
+
+Commits after the rebase on `main` 1a04c62 (#100 Riverpod lock 3.5.0, #101
+Supabase CLI 2.122.1): 521f262 rulings P1-P4; 6799701 Task 1; 1b19b3c Task 2;
+5696733 Task 3; 009fea0 and 25ce5d6 Task 4.
+
+- **Task 1 (MG10).** Tests were red as planned (planning context `Actual:
+  <null>`, sync `userId` `Actual: <null>`); the song catalog held-purge test
+  was green on the old code (G3: the generation guard holds; no song change).
+  Guard proofs (i)-(iv) failed as planned. Proof (iv): relaxing only
+  `if (_isStale(generation)) return;` keeps the song test green (the
+  `_setStateIfCurrent` layer); relaxing both fails it (`Expected: <Instance
+  of 'ActiveCatalogContext'> Actual: <null>`).
+- **Task 2 (MG11 checks).** Check 1 is the method's first statement; check 2
+  is the last statement before the `try` that calls `purgeSongCatalog`, after
+  the premises check and the recount block, no `await` between (no STOP 4).
+  19 test call sites were migrated mechanically (17 in
+  `local_data_lifecycle_test.dart`, 1 each in
+  `active_planning_context_controller_test.dart` and
+  `song_catalog_controller_test.dart`), not the 21 the plan counted; the full
+  suite compiles, so none was missed (P2 drift). Ruling (P4, Minor): the
+  existing test that lists the decline reasons of an authorized purge names
+  five reasons and not `importRunning`; it is unchanged because the Global
+  Constraints allow only mechanical edits to existing tests, and each new MG11
+  test asserts the `importRunning` reason. Commit 1b19b3c carries a
+  `Co-Authored-By: Claude Sonnet 5.5` trailer (the Sonnet implementer's
+  accurate attribution); kept.
+- **Task 3 (MG11 wiring).** Mechanical migrations: coordinator constructions
+  in `planning_providers_test.dart` (setUp), `membership_gate_purge_test.dart`
+  x2 and `offline_soak_local_first_visibility_test.dart`; `.isRunning` became
+  `.isRunningFor(id)` in `chordpro_import_controller_test.dart` (18: `'user-1'`
+  where the run reports user-1 or a null user, `'user-a'` in the IR1/IR2
+  group), `cross_user_local_first_leak_test.dart` (2, `'user-a'`) and
+  `identity_persistence_wiring_test.dart` (1, `'user-1'`); the two `isRunning`
+  expectations in `import_run_tracker_test.dart` were deleted. `dart format`
+  reflowed two of these files (format only). No P1 case and no production
+  reader of `isRunning` (no STOP 5). `importRunTrackerProvider` is a
+  non-autoDispose `Provider` without dependencies, so the coordinator never
+  holds a stale tracker.
+- **Task 4 (MG12).** No other caller of `SupabasePlanningRepository.testing`
+  exists; no migration. Guard proof (iv): the plan's form (add the exception
+  to the existing report condition with `||`) does not compile (`error.stream`
+  on `Object`), so the proof used a separate `if (error is
+  PlanningMembershipChangedException)` report branch; the controller test
+  failed on `captured` (P2 form deviation, same intent). Fix round 1: the I7
+  comment extension was missing after the first commit; added in 25ce5d6
+  (comment only). context7 has no supabase 2.16.5 docs (current docs show a
+  newer typed `rpc` API); the production reader mirrors the existing
+  `client.rpc('current_organization_ids')` call in `auth_providers.dart`.
+  Minor, deferred to the final review: the production `[]` test's URL handler
+  has identical ternary branches, and no test pins that a non-List or failed
+  RPC response is not mapped to `PlanningMembershipChangedException` (by
+  construction it is not).
+- **Rebase (user ruling 2026-11-29).** The branch was rebased on `main`
+  1a04c62 after Task 4. One conflict, `chordpro_import_controller_test.dart`
+  (2 hunks): #100's `container.read(probeProvider.exists)` and this slice's
+  `isRunningFor('user-1')`, both kept. The full suite and analyze were re-run
+  on Riverpod 3.5.0 after the rebase.
+- **Environment note.** Before the rebase the local
+  `.dart_tool/package_config.json` still resolved Riverpod 3.5.0 while the
+  branch lock held 3.4.3, so `flutter analyze` reported `exists` deprecation
+  infos in an untouched file; `flutter pub get` resynced it. Not a code issue.
+- **Order deviation.** The docs commit (Task 5 Step 4) lands before the
+  whole-diff review (Step 3) so the review covers the docs too.

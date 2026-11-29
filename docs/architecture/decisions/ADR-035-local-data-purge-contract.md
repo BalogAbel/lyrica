@@ -671,7 +671,8 @@ rather than making one reversible).
 ## Amendment: organization switch, import runs and purge ownership (2026-10-21, S5b)
 
 **Status:** Accepted (2026-10-22, S5b design gate). MG1 is implemented by
-S5b PR 1 (#97); MG10 and MG11 are still to be implemented by S5b PR 3.
+S5b PR 1 (#97); MG10 and MG11 are implemented by S5b PR 3 (2026-11-29, PR
+pending).
 **Spec:** `docs/specs/2026-10-21-planning-mutation-gaps.md` (MG1, MG10,
 MG11).
 
@@ -690,8 +691,12 @@ MG11).
    wipe, D5 purge), not in the sync popup.
 2. **The membership-revocation purge refuses while an import may write the
    user's work (MG11).** `maybePurgeForMembershipRevocation` checks
-   `ImportRunTracker.isRunningFor(userId)` before its first count and again
-   synchronously before the deletion, after the recount. Either check true
+   `ImportRunTracker.isRunningFor(userId)` before its first count (check 1,
+   the method's first statement) and again synchronously before the deletion,
+   after the recount (check 2, the last statement before the `try` that calls
+   `purgeSongCatalog`, no `await` between). The check is a per-user callback
+   the caller passes (`isImportRunning`); the planning coordinator holds the
+   `ImportRunTracker` and passes `() => tracker.isRunningFor(userId)`. Either check true
    declines: nothing is deleted, the marker stays, and
    `MembershipRevocationPurgeDeclineReason.importRunning` is recorded. This
    is RW3 of `docs/specs/2026-10-11-reauth-wipe-recount.md` applied to D5.4:

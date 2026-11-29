@@ -28,20 +28,6 @@ uniqueness.
   splits one parent, or compare each plan's `content_version` before and
   after the child streams and retry the refresh when it moved.
 
-## R2. A membership revoked between streams stores childless plans
-
-If the membership is revoked after the plans stream and before the sessions
-stream, RLS returns empty session and item pages. The projection then holds
-plans with their `content_version` and no children: `content_version` is
-ahead of the stored children.
-
-- Not new: main's per-plan session reads had the same shape.
-- Reachable harm needs the membership to be restored and the user to delete
-  that plan before any further refresh; ADR-016's verified-empty purge
-  usually removes the projection first.
-- Fix options: reject a payload in which a plan with `content_version > 1`
-  has no sessions, or re-check membership after the child streams.
-
 ## R3. A throwing observability adapter would leave the refresh "refreshing"
 
 Both controllers report a `PagedReadContractException` before they set the
@@ -57,6 +43,6 @@ PG11: the items stream is a primary-key range scan filtered by
 matters, add an `(organization_id, id)` index as a separate backend chore
 (hosted deploys are manual).
 
-Roadmap (2026-10-12): scheduled in S5b (R2, fixed with a membership re-check after the child streams, not the `content_version > 1` rejection, because a plan whose sessions were all deleted legitimately has that shape) and S6b (R3); R1 and R4 stay trigger-gated (S9).
+Roadmap (2026-10-12): R2 was scheduled in S5b and removed by S5b PR 3 (2026-11-29; fixed with a membership re-check after the child streams, not the `content_version > 1` rejection, because a plan whose sessions were all deleted legitimately has that shape); R3 is scheduled in S6b; R1 and R4 stay trigger-gated (S9).
 
-S5b spec (2026-10-21): R2 decided as MG12 of `docs/specs/2026-10-21-planning-mutation-gaps.md` (S5b PR 3).
+S5b spec (2026-10-21): R2 decided as MG12 of `docs/specs/2026-10-21-planning-mutation-gaps.md` (S5b PR 3, implemented; ADR-041 amendment 2026-11-29).
