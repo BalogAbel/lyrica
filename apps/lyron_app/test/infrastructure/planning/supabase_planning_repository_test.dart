@@ -79,6 +79,7 @@ SupabasePlanningRepository _repository({
   Future<List<Map<String, dynamic>>?> Function(String stream)? override,
   List<String> organizationIds = const [_org],
   void Function()? onOrganizationIdsRead,
+  Future<List<String>> Function()? organizationIdsReader,
 }) {
   Future<List<Map<String, dynamic>>> serve(
     String stream,
@@ -105,6 +106,9 @@ SupabasePlanningRepository _repository({
             serve('session_items', items, organizationId, after, limit),
     fetchOrganizationIds: () async {
       onOrganizationIdsRead?.call();
+      if (organizationIdsReader != null) {
+        return organizationIdsReader();
+      }
       return organizationIds;
     },
   );
@@ -543,6 +547,23 @@ void main() {
       },
     );
 
+    test(
+      'a failed re-check read is not mapped to a membership change',
+      () async {
+        final repository = _repository(
+          plans: [_plan(_id(1))],
+          sessions: [_session(_id(2), _id(1))],
+          items: [_item(_id(3), _id(2))],
+          organizationIdsReader: () async => throw StateError('x'),
+        );
+
+        await expectLater(
+          repository.fetchPlanningSyncPayload(organizationId: _org),
+          throwsA(isA<StateError>()),
+        );
+      },
+    );
+
     test('M4 a pull that goes stale after the streams aborts before the '
         're-check', () async {
       var counted = 0;
@@ -729,16 +750,29 @@ void main() {
     test('production: a re-check without the organization throws', () async {
       final requests = <Uri>[];
       final repository = SupabasePlanningRepository(
-        clientFor(
-          requests,
-          (url) =>
-              url.path == '/rest/v1/rpc/current_organization_ids' ? '[]' : '[]',
-        ),
+        clientFor(requests, (url) => '[]'),
       );
 
       await expectLater(
         repository.fetchPlanningSyncPayload(organizationId: _org),
         throwsA(isA<PlanningMembershipChangedException>()),
+      );
+    });
+
+    test('production: a malformed re-check response is not a membership '
+        'change', () async {
+      final requests = <Uri>[];
+      final repository = SupabasePlanningRepository(
+        clientFor(
+          requests,
+          (url) =>
+              url.path == '/rest/v1/rpc/current_organization_ids' ? '{}' : '[]',
+        ),
+      );
+
+      await expectLater(
+        repository.fetchPlanningSyncPayload(organizationId: _org),
+        throwsA(isA<StateError>()),
       );
     });
   });

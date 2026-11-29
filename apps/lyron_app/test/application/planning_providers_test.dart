@@ -179,6 +179,32 @@ void main() {
 
       expect(purged, isTrue);
     });
+
+    test('the coordinator reads the import state when the purge is about to '
+        'run, not when it starts (MG11)', () async {
+      final tracker = ImportRunTracker();
+      final owner = Object();
+      final guarded = VerifiedEmptyMembershipCleanupCoordinator(
+        localDataLifecycle: lifecycle,
+        countPendingWork: ({required userId}) async => 1,
+        requestConfirmation: ({required pendingCount}) async {
+          // The import of the purged user starts while the dialog is open.
+          tracker.report(owner, userId: 'user-1', running: true);
+          return ReauthPromptResult.confirmed;
+        },
+        invalidateLastKnownIdentityPersistence: () async {},
+        importRunTracker: tracker,
+      );
+      final identityStore = DriftLastKnownIdentityStore(identityDatabase);
+
+      await guarded.handleVerifiedEmptyMembership(userId: 'user-1');
+      final declined = await guarded.handleVerifiedEmptyMembership(
+        userId: 'user-1',
+      );
+
+      expect(declined, isFalse);
+      expect((await identityStore.read())?.userId, 'user-1');
+    });
   });
 }
 
