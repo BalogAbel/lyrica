@@ -673,6 +673,9 @@ Cover:
   discontinued package (transitive included), or a declared dependency whose
   locked version is behind its own constraint. Deliberately silent about majors
   the constraints do not allow, since those need a migration rather than a gate.
+  It audits the Dart packages of `apps/lyron_app` only; the npm lock of the
+  Supabase CLI tooling (`tooling/supabase/package-lock.json`) has no CI gate and
+  relies on GitHub Dependabot alerts.
 - `./scripts/check-migrations.sh`
 - `flutter build web --release` in CI (`web_build` job). Compile gate only; the
   web offline/IndexedDB e2e suite remains deferred in

@@ -37,6 +37,8 @@ When a deferred item touches the same workflow, state machine, or backend contra
 - If only Supabase tooling is needed, install it with `npm ci --prefix tooling/supabase`.
 - `./scripts/bootstrap-supabase.sh` is the repository-owned shortcut for that Supabase-tooling-only install path.
 - Supabase CLI is managed under `tooling/supabase/`, not at the repository root.
+  - The `supabase` npm package (2.122.1 in the lock) delivers its binary as a per-platform optional dependency (`@supabase/cli-<os>-<arch>`) instead of a `postinstall` download, so it no longer depends on `tar`. Do not install the tooling with `--omit=optional`, or the CLI has no binary.
+  - The lock in `tooling/supabase/package-lock.json` is watched by GitHub Dependabot alerts only; `./scripts/dependency-audit.sh` covers the Dart packages, not npm.
 - Use `./scripts/supabase.sh ...` as the canonical interface for local Supabase commands.
 - Use `./scripts/supabase-cleanup.sh` as the repository-owned convenience entrypoint for stopping the current local Supabase stack through the wrapper script.
 - Use `./scripts/check-migrations.sh` as the canonical migration lint entrypoint; it starts or reuses local Supabase before calling `db lint`.
