@@ -115,6 +115,12 @@ class SupabasePlanningRepository implements PlanningRemoteRefreshRepository {
     // whose parent is not in the already-read parent set (a session without
     // its plan, an item without its kept session) was created after that
     // parent stream was read and is dropped; the next refresh picks it up.
+    // The membership re-check after the session_items stream (MG12) closes R2
+    // of docs/deferred/2026-10-12-paged-pull-residuals.md (children read after
+    // a revocation) and, by G2, also fails an empty pull after a full
+    // revocation instead of storing an empty projection. A failed re-check
+    // throws PlanningMembershipChangedException and the stored projection
+    // stays (ADR-041 decision 3).
     final planRows = await _readStream(
       _fetchPlanPage,
       organizationId: organizationId,
