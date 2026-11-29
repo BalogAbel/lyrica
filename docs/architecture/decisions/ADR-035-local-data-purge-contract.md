@@ -671,8 +671,8 @@ rather than making one reversible).
 ## Amendment: organization switch, import runs and purge ownership (2026-10-21, S5b)
 
 **Status:** Accepted (2026-10-22, S5b design gate). MG1 is implemented by
-S5b PR 1 (#97); MG10 and MG11 are implemented by S5b PR 3 (2026-11-29, PR
-pending).
+S5b PR 1 (#97); MG10 and MG11 are implemented by S5b PR 3 (2026-11-29,
+#102).
 **Spec:** `docs/specs/2026-10-21-planning-mutation-gaps.md` (MG1, MG10,
 MG11).
 

@@ -65,7 +65,7 @@ catalog also fetched every song source with its own request, all at once.
 
 ## Amendment: membership re-check after the planning streams (2026-11-29, S5b PR 3)
 
-**Status:** Implemented by S5b PR 3 (PR pending). **Spec:**
+**Status:** Implemented by S5b PR 3 (#102). **Spec:**
 `docs/specs/2026-10-21-planning-mutation-gaps.md` (MG12).
 
 The planning pull ends with a `current_organization_ids()` re-check, after the

@@ -4,7 +4,7 @@
 > their MG13 rows) merged as #97 (`9c16d79`, 2026-10-27). PR 2 (MG6–MG9 and
 > the F1 fix) merged as #99 (`46c5bbe`, 2026-11-29; plan:
 > `docs/plans/2026-10-27-planning-unresolved-rows.md`). PR 3 (MG10–MG12) is
-> implemented on `fix/purge-and-pull-guards` (PR pending; plan:
+> implemented on `fix/purge-and-pull-guards` (#102, merge pending; plan:
 > `docs/plans/2026-11-29-purge-and-pull-guards.md`); S5b is complete once it
 > merges. PR 1
 > plan: `docs/plans/2026-10-22-planning-run-boundaries.md`. Amends ADR-030 (in-flight create

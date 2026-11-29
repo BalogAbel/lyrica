@@ -1,7 +1,8 @@
 # Planning Mutation Gaps, PR 3 (Purge and Pull Guards) Implementation Plan
 
 > Status: Implemented (2026-11-29, design gate approved the same day), all
-> 5 tasks; whole-diff review and PR pending. Covers PR 3 of `docs/specs/2026-10-21-planning-mutation-gaps.md`
+> 5 tasks; whole-diff review done (fixes in "Execution Notes"); PR #102 open,
+> merge pending. Covers PR 3 of `docs/specs/2026-10-21-planning-mutation-gaps.md`
 > only: MG10–MG12 and their MG13 row. PR 1 (#97) and PR 2 (#99) are merged.
 > Branch: `fix/purge-and-pull-guards`.
 
