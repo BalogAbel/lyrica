@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lyron_app/src/application/planning/planning_remote_refresh_repository.dart';
 import 'package:lyron_app/src/application/planning/planning_sync_payload.dart';
 import 'package:lyron_app/src/infrastructure/config/supabase_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -88,21 +89,32 @@ void main() {
       );
       expect(visible.plans.any((plan) => plan.id == _hiddenPlanId), isFalse);
 
-      final hidden = await readBackendPlanningPayload(
-        client,
-        organizationId: _hiddenOrganizationId,
-      );
-      expect(hidden.plans, isEmpty);
-      expect(hidden.sessions, isEmpty);
-      expect(hidden.items, isEmpty);
+      // Row level security hides every hidden-organization row.
+      for (final table in const ['plans', 'sessions', 'session_items']) {
+        final rows = await client
+            .from(table)
+            .select('id')
+            .eq('organization_id', _hiddenOrganizationId);
+        expect(rows, isEmpty, reason: '$table rows of the hidden organization');
+      }
 
+      // The pull re-checks membership after its streams (MG12): the caller is
+      // not a member of the hidden organization, so the read fails typed
+      // instead of returning an empty projection.
+      await expectLater(
+        readBackendPlanningPayload(
+          client,
+          organizationId: _hiddenOrganizationId,
+        ),
+        throwsA(isA<PlanningMembershipChangedException>()),
+      );
       await expectLater(
         readBackendPlanDetail(
           client,
           organizationId: _hiddenOrganizationId,
           planId: _hiddenPlanId,
         ),
-        throwsA(isA<StateError>()),
+        throwsA(isA<PlanningMembershipChangedException>()),
       );
     },
     skip: _supabaseUrl.isEmpty || _supabaseAnonKey.isEmpty,
