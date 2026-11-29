@@ -671,3 +671,35 @@ Supabase CLI 2.122.1): 521f262 rulings P1-P4; 6799701 Task 1; 1b19b3c Task 2;
   infos in an untouched file; `flutter pub get` resynced it. Not a code issue.
 - **Order deviation.** The docs commit (Task 5 Step 4) lands before the
   whole-diff review (Step 3) so the review covers the docs too.
+- **Final review (2026-11-29).** Opus xhigh whole-diff review: all 7 clauses
+  held and all 14 guard proofs were re-run and failed. STOP-1/STOP-6 were
+  predicted for `plan_and_session_flow_test.dart` 'demo user cannot read
+  hidden-organization plans' (the demo user belongs to
+  `11111111-...-111` only, so after MG12 the pull of `...112` throws
+  `PlanningMembershipChangedException`, as G2 intends); the user ruled
+  rewrite A: the RLS assertion is kept as direct `plans`/`sessions`/
+  `session_items` reads filtered by `organization_id` (all three tables have
+  the column), and `readBackendPlanningPayload`/`readBackendPlanDetail` for
+  the hidden organization now expect `PlanningMembershipChangedException`
+  (`readBackendPlanDetail` doc comment updated). That suite is skipped
+  without `SUPABASE_URL` and cannot run locally; it compiles and analyzes
+  clean, and CI's backend integration run is its real check.
+  - M1 (clause 7): new test 'the coordinator reads the import state when the
+    purge is about to run, not when it starts (MG11)' in
+    `planning_providers_test.dart`. Mutant `final runningAtStart =
+    _importRunTracker.isRunningFor(userId);` + `isImportRunning: () =>
+    runningAtStart` failed it (`Expected: false  Actual: <true>`,
+    `planning_providers_test.dart:205`); green on the real code (E3: its red
+    is the mutant).
+  - M2 (clause 6): two pins in `supabase_planning_repository_test.dart`, a
+    reader that throws `StateError('x')` and a production RPC answering `{}`,
+    both expect `StateError`. Mutant "catch any error from the ids read and
+    throw `PlanningMembershipChangedException`" failed both (`Which: threw
+    PlanningMembershipChangedException:<PlanningMembershipChangedException()>`);
+    green on the real code.
+  - M3: the identical-branch ternary in 'production: a re-check without the
+    organization throws' is now `'[]'`. M4: the missing period in
+    `docs/deferred/2026-10-05-gate-cross-user-leaks.md` (Trigger paragraph).
+  - M5 (not changed): the pre-existing `$userId` in the audit-write failure
+    report (`local_data_lifecycle.dart`, ~765) is a pseudonymized UUID,
+    allowed by ADR-036.

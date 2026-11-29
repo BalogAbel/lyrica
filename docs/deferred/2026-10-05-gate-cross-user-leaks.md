@@ -249,7 +249,7 @@ the Supabase client's send call, below the controllers' reach.
 No fixed slice. Pick up C4, F5, N1 and N2 when a change touches the gate's
 retry or resolution bookkeeping (`membershipRetryProvider`,
 `ActiveMembershipController`); the O2 residual with the next change to the
-authenticated HTTP client or the Supabase client wiring
+authenticated HTTP client or the Supabase client wiring.
 Any of them earlier if reported from the
 field.
 
