@@ -93,7 +93,7 @@ void main() {
       // The song list was replaced: nobody listens any more.
       subscription.close();
       await container.pump();
-      expect(container.exists(chordProImportControllerProvider), isTrue);
+      expect(container.read(chordProImportControllerProvider.exists), isTrue);
       expect(
         container.read(chordProImportControllerProvider),
         isA<ImportCommitting>(),
@@ -102,7 +102,7 @@ void main() {
       end();
       await committing;
       await container.pump();
-      expect(container.exists(chordProImportControllerProvider), isFalse);
+      expect(container.read(chordProImportControllerProvider.exists), isFalse);
     }
 
     Future<void> startCommit(
@@ -343,7 +343,10 @@ void main() {
         expect(container.read(importRunTrackerProvider).isRunning, isFalse);
         subscription.close();
         await container.pump();
-        expect(container.exists(chordProImportControllerProvider), isFalse);
+        expect(
+          container.read(chordProImportControllerProvider.exists),
+          isFalse,
+        );
       });
     });
   });
@@ -399,11 +402,11 @@ void main() {
           expect(tracker.isRunning, isTrue);
           subscription.close();
           await container.pump();
-          expect(container.exists(probeProvider), isTrue);
+          expect(container.read(probeProvider.exists), isTrue);
 
           controller.setImportState(end.value);
           await container.pump();
-          expect(container.exists(probeProvider), isFalse);
+          expect(container.read(probeProvider.exists), isFalse);
           expect(tracker.isRunning, isFalse);
         });
       }
@@ -416,7 +419,7 @@ void main() {
       controller.setImportState(const ImportAnalysing());
       subscription.close();
       await container.pump();
-      expect(container.exists(probeProvider), isTrue);
+      expect(container.read(probeProvider.exists), isTrue);
 
       controller.setImportState(
         const ImportAwaitingDuplicateResolution(
@@ -427,7 +430,7 @@ void main() {
       );
       await container.pump();
 
-      expect(container.exists(probeProvider), isFalse);
+      expect(container.read(probeProvider.exists), isFalse);
     });
 
     test('reset() from AwaitingDuplicateResolution returns to idle', () {
@@ -452,7 +455,7 @@ void main() {
       controller.setImportState(const ImportCommitting());
       subscription.close();
       await container.pump();
-      expect(container.exists(probeProvider), isTrue);
+      expect(container.read(probeProvider.exists), isTrue);
 
       expect(
         () => controller.setImportState(
@@ -462,7 +465,7 @@ void main() {
       );
       await container.pump();
 
-      expect(container.exists(probeProvider), isFalse);
+      expect(container.read(probeProvider.exists), isFalse);
       expect(tracker.isRunning, isFalse);
     });
 
